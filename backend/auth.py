@@ -11,7 +11,7 @@ if not SECRET_KEY:
     )
 
 ALGORITHM = "HS256"
-ACCESS_TOKEN_MINUTES = 30
+ACCESS_TOKEN_MINUTES = 1440
 
 password_hash = PasswordHash.recommended()
 

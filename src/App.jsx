@@ -16,6 +16,7 @@ import Feedback from "./pages/Feedback";
 import WhatIf from "./pages/WhatIf";
 import CareerGraph from "./pages/CareerGraph";
 import Admin from "./pages/Admin";
+import AIAgent from "./pages/AIAgent";
 
 function Placeholder({ title }) {
   return (
@@ -37,6 +38,7 @@ export default function App() {
   <Route element={<ProtectedRoute />}>
     <Route element={<Layout />}>
       <Route path="/" element={<Dashboard />} />
+      <Route path="agent" element={<AIAgent />} />
       <Route path="profile" element={<Profile />} />
       <Route path="skills" element={<Skills />} />
       <Route path="skill-gap" element={<SkillGap />} />

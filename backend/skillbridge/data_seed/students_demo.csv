@@ -1,0 +1,121 @@
+student_id,student_name,academic_year,target_role_id,provenance,is_synthetic
+student-demo-001,Cameron 001,Graduate Student,career-ios-developer,synthetic_demo,true
+student-demo-002,Jamie 002,Graduate Student,career-it-support-engineer,synthetic_demo,true
+student-demo-003,Jamie 003,Junior,career-ar-vr-developer,synthetic_demo,true
+student-demo-004,Cameron 004,Freshman,career-it-support-engineer,synthetic_demo,true
+student-demo-005,Avery 005,Junior,career-deep-learning-engineer,synthetic_demo,true
+student-demo-006,Dakota 006,Senior,career-penetration-tester,synthetic_demo,true
+student-demo-007,Riley 007,Freshman,career-data-scientist,synthetic_demo,true
+student-demo-008,Taylor 008,Senior,career-data-scientist,synthetic_demo,true
+student-demo-009,Alex 009,Senior,career-robotics-software-engineer,synthetic_demo,true
+student-demo-010,Brooklyn 010,Graduate Student,career-systems-architect,synthetic_demo,true
+student-demo-011,Lee 011,Freshman,career-database-administrator,synthetic_demo,true
+student-demo-012,Quinn 012,Senior,career-platform-engineer,synthetic_demo,true
+student-demo-013,Riley 013,Senior,career-devops-engineer,synthetic_demo,true
+student-demo-014,Dakota 014,Freshman,career-ios-developer,synthetic_demo,true
+student-demo-015,Charlie 015,Senior,career-solutions-architect,synthetic_demo,true
+student-demo-016,Parker 016,Freshman,career-penetration-tester,synthetic_demo,true
+student-demo-017,Alex 017,Sophomore,career-software-test-engineer,synthetic_demo,true
+student-demo-018,Alex 018,Senior,career-frontend-developer,synthetic_demo,true
+student-demo-019,Charlie 019,Graduate Student,career-software-test-engineer,synthetic_demo,true
+student-demo-020,Sage 020,Freshman,career-database-administrator,synthetic_demo,true
+student-demo-021,Lee 021,Freshman,career-network-security-engineer,synthetic_demo,true
+student-demo-022,Emerson 022,Senior,career-recommendation-systems-engineer,synthetic_demo,true
+student-demo-023,Casey 023,Junior,career-security-engineer,synthetic_demo,true
+student-demo-024,Harper 024,Sophomore,career-android-developer,synthetic_demo,true
+student-demo-025,Quinn 025,Junior,career-generative-ai-engineer,synthetic_demo,true
+student-demo-026,Charlie 026,Sophomore,career-database-administrator,synthetic_demo,true
+student-demo-027,Taylor 027,Freshman,career-automation-test-engineer,synthetic_demo,true
+student-demo-028,Charlie 028,Freshman,career-machine-learning-engineer,synthetic_demo,true
+student-demo-029,Jordan 029,Freshman,career-software-developer,synthetic_demo,true
+student-demo-030,Brooklyn 030,Graduate Student,career-mlops-engineer,synthetic_demo,true
+student-demo-031,Casey 031,Freshman,career-cloud-security-engineer,synthetic_demo,true
+student-demo-032,Avery 032,Junior,career-site-reliability-engineer,synthetic_demo,true
+student-demo-033,Blake 033,Junior,career-frontend-developer,synthetic_demo,true
+student-demo-034,Alex 034,Junior,career-game-developer,synthetic_demo,true
+student-demo-035,Sage 035,Sophomore,career-recommendation-systems-engineer,synthetic_demo,true
+student-demo-036,Lee 036,Graduate Student,career-digital-forensics-analyst,synthetic_demo,true
+student-demo-037,Emerson 037,Junior,career-devops-engineer,synthetic_demo,true
+student-demo-038,Jules 038,Graduate Student,career-computer-vision-engineer,synthetic_demo,true
+student-demo-039,Lee 039,Graduate Student,career-data-scientist,synthetic_demo,true
+student-demo-040,Drew 040,Senior,career-ai-research-engineer,synthetic_demo,true
+student-demo-041,Casey 041,Sophomore,career-iot-software-engineer,synthetic_demo,true
+student-demo-042,Parker 042,Junior,career-mobile-app-developer,synthetic_demo,true
+student-demo-043,Charlie 043,Junior,career-network-engineer,synthetic_demo,true
+student-demo-044,Morgan 044,Sophomore,career-android-developer,synthetic_demo,true
+student-demo-045,Quinn 045,Junior,career-data-analyst,synthetic_demo,true
+student-demo-046,Jules 046,Senior,career-systems-architect,synthetic_demo,true
+student-demo-047,Cameron 047,Graduate Student,career-qa-engineer,synthetic_demo,true
+student-demo-048,Drew 048,Junior,career-web-developer,synthetic_demo,true
+student-demo-049,Remy 049,Freshman,career-android-developer,synthetic_demo,true
+student-demo-050,Alex 050,Sophomore,career-database-administrator,synthetic_demo,true
+student-demo-051,Parker 051,Junior,career-mlops-engineer,synthetic_demo,true
+student-demo-052,Lee 052,Senior,career-it-support-engineer,synthetic_demo,true
+student-demo-053,Charlie 053,Senior,career-devops-engineer,synthetic_demo,true
+student-demo-054,Taylor 054,Junior,career-computer-vision-engineer,synthetic_demo,true
+student-demo-055,Taylor 055,Junior,career-database-administrator,synthetic_demo,true
+student-demo-056,Casey 056,Junior,career-ar-vr-developer,synthetic_demo,true
+student-demo-057,Jules 057,Junior,career-generative-ai-engineer,synthetic_demo,true
+student-demo-058,Charlie 058,Graduate Student,career-computer-vision-engineer,synthetic_demo,true
+student-demo-059,Lee 059,Junior,career-ios-developer,synthetic_demo,true
+student-demo-060,Morgan 060,Graduate Student,career-ai-research-engineer,synthetic_demo,true
+student-demo-061,Dakota 061,Sophomore,career-business-intelligence-analyst,synthetic_demo,true
+student-demo-062,Taylor 062,Freshman,career-game-developer,synthetic_demo,true
+student-demo-063,Cameron 063,Junior,career-blockchain-developer,synthetic_demo,true
+student-demo-064,Riley 064,Freshman,career-security-engineer,synthetic_demo,true
+student-demo-065,Sage 065,Junior,career-it-support-engineer,synthetic_demo,true
+student-demo-066,Lee 066,Graduate Student,career-penetration-tester,synthetic_demo,true
+student-demo-067,Lee 067,Junior,career-nlp-engineer,synthetic_demo,true
+student-demo-068,Taylor 068,Graduate Student,career-iot-software-engineer,synthetic_demo,true
+student-demo-069,Emerson 069,Senior,career-business-intelligence-analyst,synthetic_demo,true
+student-demo-070,Harper 070,Sophomore,career-digital-forensics-analyst,synthetic_demo,true
+student-demo-071,Jordan 071,Junior,career-blockchain-developer,synthetic_demo,true
+student-demo-072,Quinn 072,Sophomore,career-cloud-security-engineer,synthetic_demo,true
+student-demo-073,Avery 073,Junior,career-digital-forensics-analyst,synthetic_demo,true
+student-demo-074,Riley 074,Graduate Student,career-nlp-engineer,synthetic_demo,true
+student-demo-075,Avery 075,Sophomore,career-computer-vision-engineer,synthetic_demo,true
+student-demo-076,Lee 076,Senior,career-data-scientist,synthetic_demo,true
+student-demo-077,Parker 077,Senior,career-business-intelligence-analyst,synthetic_demo,true
+student-demo-078,Lee 078,Graduate Student,career-network-security-engineer,synthetic_demo,true
+student-demo-079,Riley 079,Junior,career-database-administrator,synthetic_demo,true
+student-demo-080,Riley 080,Freshman,career-security-engineer,synthetic_demo,true
+student-demo-081,Robin 081,Graduate Student,career-full-stack-developer,synthetic_demo,true
+student-demo-082,Taylor 082,Junior,career-application-security-engineer,synthetic_demo,true
+student-demo-083,Jules 083,Graduate Student,career-recommendation-systems-engineer,synthetic_demo,true
+student-demo-084,Morgan 084,Sophomore,career-cloud-engineer,synthetic_demo,true
+student-demo-085,Robin 085,Sophomore,career-computer-vision-engineer,synthetic_demo,true
+student-demo-086,Cameron 086,Senior,career-penetration-tester,synthetic_demo,true
+student-demo-087,Sage 087,Senior,career-solutions-architect,synthetic_demo,true
+student-demo-088,Skyler 088,Graduate Student,career-ai-engineer,synthetic_demo,true
+student-demo-089,Alex 089,Freshman,career-automation-test-engineer,synthetic_demo,true
+student-demo-090,Taylor 090,Senior,career-ios-developer,synthetic_demo,true
+student-demo-091,Emerson 091,Sophomore,career-mobile-app-developer,synthetic_demo,true
+student-demo-092,Jordan 092,Junior,career-blockchain-developer,synthetic_demo,true
+student-demo-093,Morgan 093,Sophomore,career-ai-engineer,synthetic_demo,true
+student-demo-094,Morgan 094,Graduate Student,career-big-data-engineer,synthetic_demo,true
+student-demo-095,Skyler 095,Graduate Student,career-generative-ai-engineer,synthetic_demo,true
+student-demo-096,Lee 096,Graduate Student,career-platform-engineer,synthetic_demo,true
+student-demo-097,Quinn 097,Senior,career-robotics-software-engineer,synthetic_demo,true
+student-demo-098,Riley 098,Junior,career-network-engineer,synthetic_demo,true
+student-demo-099,Casey 099,Graduate Student,career-iot-software-engineer,synthetic_demo,true
+student-demo-100,Taylor 100,Senior,career-data-engineer,synthetic_demo,true
+student-demo-101,Avery 101,Freshman,career-digital-forensics-analyst,synthetic_demo,true
+student-demo-102,Quinn 102,Graduate Student,career-research-software-engineer,synthetic_demo,true
+student-demo-103,Casey 103,Junior,career-software-test-engineer,synthetic_demo,true
+student-demo-104,Taylor 104,Freshman,career-solutions-architect,synthetic_demo,true
+student-demo-105,Emerson 105,Senior,career-deep-learning-engineer,synthetic_demo,true
+student-demo-106,Harper 106,Sophomore,career-frontend-developer,synthetic_demo,true
+student-demo-107,Skyler 107,Senior,career-android-developer,synthetic_demo,true
+student-demo-108,Blake 108,Senior,career-digital-forensics-analyst,synthetic_demo,true
+student-demo-109,Harper 109,Junior,career-embedded-software-engineer,synthetic_demo,true
+student-demo-110,Dakota 110,Junior,career-full-stack-developer,synthetic_demo,true
+student-demo-111,Jules 111,Graduate Student,career-network-engineer,synthetic_demo,true
+student-demo-112,Avery 112,Senior,career-data-scientist,synthetic_demo,true
+student-demo-113,Avery 113,Freshman,career-technical-consultant,synthetic_demo,true
+student-demo-114,Drew 114,Freshman,career-data-analyst,synthetic_demo,true
+student-demo-115,Alex 115,Freshman,career-iot-software-engineer,synthetic_demo,true
+student-demo-116,Jules 116,Senior,career-cloud-security-engineer,synthetic_demo,true
+student-demo-117,Taylor 117,Freshman,career-qa-engineer,synthetic_demo,true
+student-demo-118,Lee 118,Senior,career-frontend-developer,synthetic_demo,true
+student-demo-119,Casey 119,Sophomore,career-full-stack-developer,synthetic_demo,true
+student-demo-120,Quinn 120,Freshman,career-generative-ai-engineer,synthetic_demo,true

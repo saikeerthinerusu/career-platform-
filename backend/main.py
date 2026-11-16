@@ -25,11 +25,30 @@ from agent_v1 import generate_career_advice
 from agent_v2 import calculate_reward
 from models import AgentReward
 from agent_v2 import update_linucb_reward
-from models import Project
+from models import Project, Opportunity, OpportunityBookmark, AgentAction
+from agent_service import (
+    generate_agent_recommendations,
+    chat_with_agent,
+    execute_autonomous_action,
+    get_agent_state,
+    record_student_reward,
+)
+from roadmap_service import generate_dynamic_roadmap_for_career
+from real_opportunities_data import sync_real_opportunities
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    db_generator = get_db()
+    db = next(db_generator)
+    try:
+        if db.query(Opportunity).filter(Opportunity.application_url != "").count() == 0:
+            sync_real_opportunities(db, fetch_live=False)
+    except Exception as e:
+        print(f"Startup opportunities check notice: {e}")
+    finally:
+        db.close()
+        db_generator.close()
     yield
 
 
@@ -169,6 +188,22 @@ class RoadmapStepRequest(BaseModel):
     order_number: int = Field(default=1, ge=1)
     prerequisite_step_id: int | None = None
 
+class AgentChatRequest(BaseModel):
+    message: str = Field(min_length=1)
+
+class AgentActionRequest(BaseModel):
+    action_type: str = Field(min_length=1)
+    params: dict = Field(default_factory=dict)
+
+class AgentFeedbackRequest(BaseModel):
+    career_id: int
+    rating: int = Field(ge=1, le=5)
+    comment: str = ""
+
+class CustomRoadmapRequest(BaseModel):
+    career_id: int | None = None
+    career_title: str = Field(min_length=1)
+
 @app.get("/profile")
 def get_profile(
     current_user: User = Depends(get_current_user),
@@ -306,48 +341,32 @@ def delete_skill(
 @app.get("/career-recommendations")
 def get_career_recommendations(
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db)
 ):
-    student_records = (
-        db.query(StudentSkill)
-        .filter(StudentSkill.user_id == current_user.id)
-        .all()
-    )
+    try:
+        return generate_agent_recommendations(db, current_user)
 
-    student_skills = {
-        item.name.strip().lower(): item.proficiency
-        for item in student_records
-    }
+    except Exception as error:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail=f"AI Agent recommendation failed: {str(error)}"
+        )
 
-    careers = db.query(Career).all()
-    career_data = []
-
-    for career in careers:
-        required = {}
-
-        for item in career.required_skills:
-            required[item.skill_name] = item.importance
-
-    career_data.append({
-                "id": career.id,
-                "career_id": career.id,
-                "title": career.title,
-                "description": career.description or "",
-                "required_skills": required,
-            })
-
-    recommendations = rank_careers(student_skills, career_data)
-
-    agent_advice = generate_career_advice(
-        student_skills,
-        recommendations,
-    )
-
-    return {
-        "student_id": current_user.id,
-        "recommendations": recommendations,
-        "agent_advice": agent_advice,
-    }
+@app.get("/careers")
+def get_all_careers(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    careers = db.query(Career).order_by(Career.title).all()
+    return [
+        {
+            "id": c.id,
+            "title": c.title,
+            "description": c.description or "",
+        }
+        for c in careers
+    ]
 
 @app.get("/roadmap/{career_id}")
 def get_roadmap(
@@ -360,39 +379,46 @@ def get_roadmap(
     if career is None:
         raise HTTPException(status_code=404, detail="Career not found")
 
-    steps = (
-        db.query(RoadmapStep)
-        .filter(RoadmapStep.career_id == career_id)
-        .order_by(RoadmapStep.order_number)
-        .all()
+    return generate_dynamic_roadmap_for_career(
+        career_id=career.id,
+        career_title=career.title,
+        user=current_user,
+        db=db,
+        force_regenerate=False,
     )
 
-    progress_records = (
-        db.query(RoadmapProgress)
-        .filter(RoadmapProgress.user_id == current_user.id)
-        .all()
+@app.post("/roadmap/custom-generate")
+def generate_custom_roadmap(
+    data: CustomRoadmapRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return generate_dynamic_roadmap_for_career(
+        career_id=data.career_id,
+        career_title=data.career_title,
+        user=current_user,
+        db=db,
+        force_regenerate=True,
     )
 
-    progress_map = {item.step_id: item for item in progress_records}
+@app.post("/roadmap/regenerate/{career_id}")
+def regenerate_roadmap(
+    career_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    career = db.query(Career).filter(Career.id == career_id).first()
 
-    return {
-        "career_id": career_id,
-        "career": career.title,
-        "roadmap": [
-            {
-                "step_id": step.id,
-                "title": step.title,
-                "description": step.description,
-                "order_number": step.order_number,
-                "prerequisite_step_id": step.prerequisite_step_id,
-                "completed": (
-                    progress_map[step.id].completed
-                    if step.id in progress_map else False
-                ),
-            }
-            for step in steps
-        ],
-    }
+    if career is None:
+        raise HTTPException(status_code=404, detail="Career not found")
+
+    return generate_dynamic_roadmap_for_career(
+        career_id=career.id,
+        career_title=career.title,
+        user=current_user,
+        db=db,
+        force_regenerate=True,
+    )
 
 @app.put("/roadmap/progress/{step_id}")
 def update_roadmap_progress(
@@ -776,4 +802,303 @@ def delete_project(
     db.delete(project)
     db.commit()
 
-    return {"message": "Project deleted successfully"}
+# ================= OPPORTUNITIES API =================
+
+@app.get("/opportunities")
+def get_opportunities(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    opportunities = db.query(Opportunity).order_by(
+        Opportunity.created_at.desc()
+    ).all()
+
+    saved_ids = {
+        item.opportunity_id
+        for item in db.query(OpportunityBookmark)
+        .filter(OpportunityBookmark.user_id == current_user.id)
+        .all()
+    }
+
+    student_skills = {
+        s.name.strip().lower()
+        for s in db.query(StudentSkill).filter(StudentSkill.user_id == current_user.id).all()
+    }
+
+    results = []
+    for item in opportunities:
+        req_skills = [
+            skill.strip()
+            for skill in (item.skills or "").split(",")
+            if skill.strip()
+        ]
+        matched = [s for s in req_skills if s.lower() in student_skills]
+        missing = [s for s in req_skills if s.lower() not in student_skills]
+        match_score = (
+            round((len(matched) / len(req_skills)) * 100)
+            if req_skills else 50
+        )
+
+        results.append({
+            "id": item.id,
+            "title": item.title,
+            "company": item.company,
+            "type": item.type,
+            "location": getattr(item, "location", "Remote") or "Remote",
+            "salary": getattr(item, "salary", "") or "Competitive Tech Pay",
+            "deadline": getattr(item, "deadline", "") or "Active Posting",
+            "description": item.description,
+            "skills": req_skills,
+            "matched_skills": matched,
+            "missing_skills": missing,
+            "match_score": match_score,
+            "application_url": item.application_url or "",
+            "is_bookmarked": item.id in saved_ids,
+        })
+
+    return results
+
+@app.post("/opportunities/sync-real")
+def sync_opportunities_api(
+    fetch_live: bool = False,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        count = sync_real_opportunities(db, fetch_live=fetch_live)
+        return {
+            "message": f"Successfully synced {count} real opportunities with verified live application links.",
+            "count": count
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to sync opportunities: {str(e)}")
+
+
+@app.get("/opportunities/saved")
+def get_saved_opportunities(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    bookmarks = (
+        db.query(OpportunityBookmark)
+        .filter(OpportunityBookmark.user_id == current_user.id)
+        .all()
+    )
+
+    saved_ids = [item.opportunity_id for item in bookmarks]
+
+    return db.query(Opportunity).filter(
+        Opportunity.id.in_(saved_ids)
+    ).all() if saved_ids else []
+
+
+@app.post("/opportunities/{opportunity_id}/bookmark")
+def add_bookmark(
+    opportunity_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    opportunity = db.query(Opportunity).filter(
+        Opportunity.id == opportunity_id
+    ).first()
+
+    if opportunity is None:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+
+    existing = db.query(OpportunityBookmark).filter(
+        OpportunityBookmark.user_id == current_user.id,
+        OpportunityBookmark.opportunity_id == opportunity_id,
+    ).first()
+
+    if existing:
+        return {"message": "Already bookmarked"}
+
+    bookmark = OpportunityBookmark(
+        user_id=current_user.id,
+        opportunity_id=opportunity_id,
+    )
+
+    db.add(bookmark)
+    db.commit()
+
+    return {"message": "Opportunity bookmarked successfully"}
+
+
+@app.delete("/opportunities/{opportunity_id}/bookmark")
+def remove_bookmark(
+    opportunity_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    bookmark = db.query(OpportunityBookmark).filter(
+        OpportunityBookmark.user_id == current_user.id,
+        OpportunityBookmark.opportunity_id == opportunity_id,
+    ).first()
+
+    if bookmark is None:
+        raise HTTPException(status_code=404, detail="Bookmark not found")
+
+    db.delete(bookmark)
+    db.commit()
+
+    return {"message": "Bookmark removed successfully"}
+@app.post("/admin/opportunities")
+def add_opportunity(
+    title: str,
+    company: str,
+    type: str,
+    description: str = "",
+    skills: str = "",
+    application_url: str = "",
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    opportunity = Opportunity(
+        title=title,
+        company=company,
+        type=type,
+        description=description,
+        skills=skills,
+        application_url=application_url
+    )
+
+    db.add(opportunity)
+    db.commit()
+    db.refresh(opportunity)
+
+    return {"message": "Opportunity added", "id": opportunity.id}
+
+
+@app.put("/admin/opportunities/{opportunity_id}")
+def update_opportunity(
+    opportunity_id: int,
+    title: str,
+    company: str,
+    type: str,
+    description: str = "",
+    skills: str = "",
+    application_url: str = "",
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    opportunity = db.query(Opportunity).filter(
+        Opportunity.id == opportunity_id
+    ).first()
+
+    if not opportunity:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+
+    opportunity.title = title
+    opportunity.company = company
+    opportunity.type = type
+    opportunity.description = description
+    opportunity.skills = skills
+    opportunity.application_url = application_url
+
+    db.commit()
+
+    return {"message": "Opportunity updated"}
+
+
+@app.delete("/admin/opportunities/{opportunity_id}")
+def delete_opportunity(
+    opportunity_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    opportunity = db.query(Opportunity).filter(
+        Opportunity.id == opportunity_id
+    ).first()
+
+    if not opportunity:
+        raise HTTPException(status_code=404, detail="Opportunity not found")
+
+    db.delete(opportunity)
+    db.commit()
+
+    return {"message": "Opportunity deleted"}
+@app.get("/agent/action-history")
+def get_agent_action_history(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    actions = (
+        db.query(AgentAction)
+        .filter(AgentAction.user_id == current_user.id)
+        .order_by(AgentAction.created_at.desc())
+        .limit(20)
+        .all()
+    )
+
+    return [
+        {
+            "id": action.id,
+            "action_type": action.action_type,
+            "context": json.loads(action.context_json or "{}"),
+            "explanation": action.explanation,
+            "policy_name": action.policy_name,
+            "reward": action.reward,
+            "created_at": action.created_at,
+        }
+        for action in actions
+    ]
+
+# ================= AI AGENT API =================
+
+@app.post("/agent/chat")
+def agent_chat_endpoint(
+    data: AgentChatRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        return chat_with_agent(
+            message=data.message,
+            user=current_user,
+            db=db
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"AI Agent error: {str(e)}")
+
+@app.post("/agent/action")
+def agent_action_endpoint(
+    data: AgentActionRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        return execute_autonomous_action(
+            action_type=data.action_type,
+            params=data.params,
+            user=current_user,
+            db=db
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"AI Agent action error: {str(e)}")
+
+@app.get("/agent/state")
+def agent_state_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        return get_agent_state(user=current_user, db=db)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"AI Agent state error: {str(e)}")
+
+@app.post("/agent/feedback")
+def agent_feedback_endpoint(
+    data: AgentFeedbackRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        return record_student_reward(
+            user=current_user,
+            career_id=data.career_id,
+            rating=data.rating,
+            comment=data.comment,
+            db=db
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Feedback error: {str(e)}")

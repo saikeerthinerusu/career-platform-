@@ -111,6 +111,12 @@ class RoadmapStep(Base):
     prerequisite_step_id = Column(
         Integer, ForeignKey("roadmap_steps.id"), nullable=True
     )
+    stage = Column(String(100), default="Phase 1: Foundations")
+    estimated_duration = Column(String(50), default="1-2 Weeks")
+    difficulty = Column(String(30), default="Beginner")
+    skills = Column(Text, default="")
+    resources_json = Column(Text, default="[]")
+    project_task = Column(Text, default="")
 
 
 class RoadmapProgress(Base):
@@ -205,3 +211,40 @@ class Project(Base):
         default=datetime.utcnow,
         onupdate=datetime.utcnow,
     )
+    
+class Opportunity(Base):
+    __tablename__ = "opportunities"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(200), nullable=False)
+    company = Column(String(150), nullable=False)
+    type = Column(String(30), nullable=False)
+    description = Column(Text, default="")
+    skills = Column(Text, default="")
+    application_url = Column(String(500), default="")
+    location = Column(String(120), default="Remote")
+    salary = Column(String(100), default="")
+    deadline = Column(String(100), default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class OpportunityBookmark(Base):
+    __tablename__ = "opportunity_bookmarks"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    opportunity_id = Column(
+        Integer,
+        ForeignKey("opportunities.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    created_at = Column(DateTime, default=datetime.utcnow)

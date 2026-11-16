@@ -1,7 +1,9 @@
+from pathlib import Path
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-DATABASE_URL = "sqlite:///./career_platform.db"
+DB_FILE = Path(__file__).resolve().parent / "career_platform.db"
+DATABASE_URL = f"sqlite:///{DB_FILE.as_posix()}"
 
 engine = create_engine(
     DATABASE_URL,
