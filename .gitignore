@@ -37,5 +37,17 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 # Local database and AI agent state
+*.db
 backend/*.db
 backend/linucb_state.json
+
+# Mobile (Expo / React Native)
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/*.jks
+mobile/*.p8
+mobile/*.p12
+mobile/*.key
+mobile/*.mobileprovision
+mobile/.metro-health-check*

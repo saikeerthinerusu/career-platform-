@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -19,6 +19,12 @@ from models import StudentProfile, StudentSkill
 from models import Career, CareerSkill, StudentSkill
 from career_engine import rank_careers
 from skillbridge.graph.knowledge_graph import build_graph
+from skillbridge.ml.predictor import (
+    find_similar_skills,
+    load_evaluation_results,
+    predict_links,
+    suggest_related_skills_for_missing,
+)
 from datetime import datetime
 from models import RoadmapStep, RoadmapProgress, StudentFeedback
 from agent_v1 import generate_career_advice
@@ -58,9 +64,24 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+default_cors_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8081",
+    "http://127.0.0.1:8081",
+    "http://localhost:19006",
+    "http://127.0.0.1:19006",
+]
+extra_cors_origins = [
+    origin.strip()
+    for origin in os.getenv("CORS_ALLOW_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=list(dict.fromkeys(default_cors_origins + extra_cors_origins)),
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -97,6 +118,65 @@ def skillbridge_graph():
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/skillbridge/ml/evaluation")
+def skillbridge_ml_evaluation(
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return load_evaluation_results()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/skillbridge/ml/predict-links")
+def skillbridge_ml_predict_links(
+    node_id: str = Query(..., min_length=1),
+    top_k: int = Query(default=10, ge=1, le=50),
+    target_type: str | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        predictions = predict_links(
+            node_id=node_id,
+            top_k=top_k,
+            target_type=target_type,
+        )
+        return {
+            "node_id": node_id,
+            "top_k": top_k,
+            "predictions": predictions,
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/skillbridge/ml/similar-skills")
+def skillbridge_ml_similar_skills(
+    skill: str = Query(..., min_length=1),
+    top_k: int = Query(default=10, ge=1, le=50),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        similar = find_similar_skills(skill=skill, top_k=top_k)
+        return {
+            "skill": skill,
+            "top_k": top_k,
+            "similar_skills": similar,
+        }
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 class RegisterRequest(BaseModel):
     username: str = Field(min_length=3, max_length=80)
     email: EmailStr
@@ -657,11 +737,18 @@ def get_dashboard(
 
     if recommendations:
         top_career = recommendations[0]
+        missing = top_career.get("missing_skills", [])
 
         skill_gap = {
             "strong_skills": top_career.get("strong_skills", []),
             "partial_skills": top_career.get("partial_skills", []),
-            "missing_skills": top_career.get("missing_skills", []),
+            "missing_skills": missing,
+            "related_skills_worth_learning": suggest_related_skills_for_missing(
+                missing_skills=missing,
+                known_skills=list(student_skills.keys()),
+                target_role=top_career.get("career") or top_career.get("title"),
+                top_k=6,
+            ),
         }
 
     return {

@@ -402,6 +402,25 @@ def generate_dynamic_roadmap_for_career(
             "You are ready for technical interviews and senior project submissions."
         )
 
+    from skillbridge.ml.predictor import suggest_related_skills_for_missing
+
+    missing_roadmap_skills = []
+    seen_missing = set()
+    for step in roadmap_result:
+        if not step["completed"]:
+            for s in step.get("skills", []):
+                key = s.strip().lower()
+                if key and key not in student_skills_map and key not in seen_missing:
+                    seen_missing.add(key)
+                    missing_roadmap_skills.append(s)
+
+    related_skills_worth_learning = suggest_related_skills_for_missing(
+        missing_skills=missing_roadmap_skills,
+        known_skills=list(student_skills_map.keys()),
+        target_role=resolved_title,
+        top_k=8,
+    )
+
     return {
         "career_id": real_career_id,
         "career": resolved_title,
@@ -411,5 +430,6 @@ def generate_dynamic_roadmap_for_career(
         "completed_steps": total_completed,
         "progress_percentage": completion_percentage,
         "ai_guidance": ai_guidance,
+        "related_skills_worth_learning": related_skills_worth_learning,
         "roadmap": roadmap_result
     }

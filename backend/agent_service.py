@@ -148,6 +148,20 @@ def generate_agent_recommendations(db: Session, user: User):
                         target_role=role_node["name"],
                     )
                     graph_analysis = roadmap.get("skill_gap")
+                    if graph_analysis is not None:
+                        from skillbridge.ml.predictor import suggest_related_skills_for_missing
+
+                        missing_names = [
+                            item.get("skill_name", "")
+                            for item in graph_analysis.get("missing_skills", [])
+                            if item.get("skill_name")
+                        ]
+                        graph_analysis["related_skills_worth_learning"] = suggest_related_skills_for_missing(
+                            missing_skills=missing_names,
+                            known_skills=list(student_skills.keys()),
+                            target_role=role_node["name"],
+                            top_k=8,
+                        )
                 except (KeyError, ValueError) as error:
                     graph_analysis = {
                         "message": "Graph analysis unavailable for this career.",

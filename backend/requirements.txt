@@ -6,3 +6,14 @@ pwdlib[argon2]
 email-validator
 python-multipart
 python-dotenv
+networkx
+numpy>=2.0
+pandas
+scikit-learn
+gensim
+node2vec
+torch
+torch-geometric
+matplotlib
+pytest
+httpx
