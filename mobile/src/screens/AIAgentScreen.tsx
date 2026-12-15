@@ -12,7 +12,9 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import * as Speech from 'expo-speech';
 import { Badge, Card, PrimaryButton } from '../components/UI';
+import VoiceMockInterviewPanel from '../components/VoiceMockInterviewPanel';
 import { api, getApiErrorMessage } from '../services/api';
 import { Colors, Radius, Spacing } from '../theme/colors';
 import { AgentActionHistoryItem, AgentState } from '../types/api';
@@ -53,6 +55,8 @@ export default function AIAgentScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_WELCOME]);
   const [inputMessage, setInputMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const chatScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   // Tools state
@@ -89,7 +93,27 @@ export default function AIAgentScreen() {
 
   useEffect(() => {
     void fetchAgentOverview();
+    return () => {
+      void Speech.stop();
+    };
   }, [fetchAgentOverview]);
+
+  function toggleSpeakMessage(msgId: string, text: string) {
+    if (speakingMsgId === msgId) {
+      void Speech.stop();
+      setSpeakingMsgId(null);
+      return;
+    }
+    void Speech.stop();
+    setSpeakingMsgId(msgId);
+    const plain = text.replace(/[#*`]/g, '');
+    Speech.speak(plain, {
+      rate: 0.98,
+      onDone: () => setSpeakingMsgId(null),
+      onStopped: () => setSpeakingMsgId(null),
+      onError: () => setSpeakingMsgId(null),
+    });
+  }
 
   useEffect(() => {
     if (activeTab === 'history') {
@@ -139,6 +163,9 @@ export default function AIAgentScreen() {
       };
 
       setMessages((prev) => [...prev, agentMsg]);
+      if (autoSpeak) {
+        toggleSpeakMessage(agentMsg.id, agentMsg.text);
+      }
       void fetchAgentOverview();
     } catch (err) {
       Alert.alert('AI Agent Error', getApiErrorMessage(err, 'Unable to respond.'));
@@ -212,7 +239,26 @@ export default function AIAgentScreen() {
       <View style={styles.headerBanner}>
         <View style={styles.headerTopRow}>
           <Text style={styles.headerTitle}>AI Career Agent</Text>
-          <Badge label="⚡ Active" tone="success" />
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <TouchableOpacity
+              style={[
+                styles.voiceTogglePill,
+                autoSpeak && styles.voiceTogglePillActive,
+              ]}
+              onPress={() => {
+                if (autoSpeak) {
+                  void Speech.stop();
+                  setSpeakingMsgId(null);
+                }
+                setAutoSpeak((prev) => !prev);
+              }}
+            >
+              <Text style={styles.voiceToggleText}>
+                {autoSpeak ? '🔊 Voice On' : '🔇 Voice Off'}
+              </Text>
+            </TouchableOpacity>
+            <Badge label="⚡ Active" tone="success" />
+          </View>
         </View>
         {agentState && (
           <View style={styles.statsRow}>
@@ -292,7 +338,18 @@ export default function AIAgentScreen() {
                       {msg.text}
                     </Text>
                   </View>
-                  <Text style={styles.msgTime}>{msg.timestamp}</Text>
+                  <View style={styles.msgMetaRow}>
+                    <Text style={styles.msgTime}>{msg.timestamp}</Text>
+                    {!isUser && (
+                      <TouchableOpacity
+                        onPress={() => toggleSpeakMessage(msg.id, msg.text)}
+                      >
+                        <Text style={styles.listenLink}>
+                          {speakingMsgId === msg.id ? '⏹ Stop' : '🔊 Listen'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
 
                   {msg.suggestedActions && msg.suggestedActions.length > 0 && (
                     <View style={styles.chipsWrap}>
@@ -348,6 +405,9 @@ export default function AIAgentScreen() {
       {/* TAB 2: AUTONOMOUS TOOLS */}
       {activeTab === 'tools' && (
         <ScrollView contentContainerStyle={styles.tabContent}>
+          <VoiceMockInterviewPanel
+            targetRole={agentState?.target_role || 'Software Engineer'}
+          />
           {[
             {
               key: 'career_audit',
@@ -859,5 +919,30 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     backgroundColor: Colors.surfaceMuted,
     marginBottom: Spacing.sm,
+  },
+  voiceTogglePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radius.full,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  voiceTogglePillActive: {
+    backgroundColor: Colors.indigo,
+  },
+  voiceToggleText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: Colors.white,
+  },
+  msgMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 4,
+  },
+  listenLink: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: Colors.indigo,
   },
 });

@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Query
+from fastapi import Depends, FastAPI, File, Form, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -35,6 +35,7 @@ from models import Project, Opportunity, OpportunityBookmark, AgentAction
 from agent_service import (
     generate_agent_recommendations,
     chat_with_agent,
+    evaluate_voice_interview,
     execute_autonomous_action,
     get_agent_state,
     record_student_reward,
@@ -1219,6 +1220,33 @@ def agent_feedback_endpoint(
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Feedback error: {str(e)}")
+
+
+@app.post("/agent/voice-interview")
+async def agent_voice_interview_endpoint(
+    question: str = Form(..., min_length=1),
+    target_role: str = Form(default=""),
+    duration_seconds: float = Form(default=0.0),
+    transcript: str = Form(default=""),
+    audio: UploadFile | None = File(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        audio_bytes = await audio.read() if audio is not None else None
+        mime_type = audio.content_type if audio and audio.content_type else "audio/mp4"
+        return evaluate_voice_interview(
+            question=question,
+            user=current_user,
+            db=db,
+            audio_bytes=audio_bytes,
+            audio_mime_type=mime_type,
+            duration_seconds=duration_seconds,
+            target_role_override=target_role,
+            transcript=transcript,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Voice interview evaluation error: {str(e)}")
 
 
 # ================= GAMIFICATION & WHAT-IF API =================

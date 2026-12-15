@@ -20,6 +20,14 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow CareerPath AI to access your microphone for voice mock interviews."
+        }
+      ]
+    ]
   }
 }

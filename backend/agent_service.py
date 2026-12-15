@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import urllib.request
@@ -664,3 +665,158 @@ def _call_gemini_api(prompt: str, student_context: dict, api_key: str) -> str:
         if candidates:
             return candidates[0]["content"]["parts"][0]["text"]
     return ""
+
+
+def evaluate_voice_interview(
+    question: str,
+    user: User,
+    db: Session,
+    audio_bytes: bytes | None = None,
+    audio_mime_type: str = "audio/mp4",
+    duration_seconds: float = 0.0,
+    target_role_override: str = "",
+    transcript: str = "",
+) -> dict:
+    """
+    Evaluate a student's spoken mock-interview recording from the mobile app.
+    Uses Gemini multimodal audio if GEMINI_API_KEY is configured, otherwise
+    provides structured pacing & role-aligned rubric feedback.
+    """
+    profile = db.query(StudentProfile).filter(StudentProfile.user_id == user.id).first()
+    skill_records = db.query(StudentSkill).filter(StudentSkill.user_id == user.id).all()
+    skills_map = {s.name.strip(): s.proficiency for s in skill_records}
+    target_role = (
+        target_role_override.strip()
+        or (profile.target_role if profile and profile.target_role else "Software Engineer").strip()
+    )
+    student_name = profile.full_name if profile and profile.full_name else user.username
+
+    api_key = os.getenv("GEMINI_API_KEY")
+    if api_key and audio_bytes:
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+            prompt_text = (
+                f"You are an expert technical interviewer mentoring undergraduate CS/IT student {student_name} "
+                f"for the role {target_role}. Their logged skills are {list(skills_map.keys())}. "
+                f"Interview Question: '{question}'. Duration: {duration_seconds:.1f}s. "
+                "Listen to the attached audio answer, briefly summarize what they said, "
+                "give 2 strengths, 2 concrete improvements, and an ideal bullet-point outline."
+            )
+            payload = {
+                "contents": [
+                    {
+                        "role": "user",
+                        "parts": [
+                            {"text": prompt_text},
+                            {
+                                "inline_data": {
+                                    "mime_type": audio_mime_type or "audio/mp4",
+                                    "data": base64.b64encode(audio_bytes).decode("ascii"),
+                                }
+                            },
+                        ],
+                    }
+                ]
+            }
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                res = json.loads(resp.read().decode("utf-8"))
+                candidates = res.get("candidates", [])
+                if candidates:
+                    feedback_text = candidates[0]["content"]["parts"][0]["text"]
+                    _log_agent_action(
+                        db,
+                        user.id,
+                        "voice_mock_interview",
+                        question,
+                        f"Evaluated {duration_seconds:.1f}s voice response via Gemini Audio",
+                    )
+                    return {
+                        "source": "Gemini Multimodal Audio Coach",
+                        "target_role": target_role,
+                        "duration_seconds": round(duration_seconds, 1),
+                        "audio_received_bytes": len(audio_bytes),
+                        "pacing_status": _pacing_label(duration_seconds),
+                        "feedback": feedback_text,
+                        "key_points_to_cover": _matching_question_tips(question, target_role),
+                    }
+        except Exception as e:
+            print(f"Gemini audio evaluation failed, using structured coach fallback: {e}")
+
+    # Deterministic structured voice coach fallback
+    pacing = _pacing_label(duration_seconds)
+    tips = _matching_question_tips(question, target_role)
+    expected = _get_role_expected_skills(target_role)
+    missing = [s for s in expected if not any(s.lower() == k.lower() for k in skills_map)]
+
+    if duration_seconds < 12:
+        pacing_advice = (
+            "Your recording was quite short. Aim for 35–75 seconds: start with a 1-sentence direct definition, "
+            "give a concrete trade-off or example, and connect it to a project."
+        )
+    elif duration_seconds <= 85:
+        pacing_advice = (
+            "Great pacing! 15–85 seconds is the sweet spot for concise, high-signal technical answers."
+        )
+    else:
+        pacing_advice = (
+            "Your answer ran over 85 seconds. Practice summarizing the core architecture first, "
+            "then waiting for the interviewer to ask follow-ups."
+        )
+
+    feedback_lines = [
+        f"Voice Answer Recorded ({duration_seconds:.1f}s • {pacing})",
+        "",
+        f"Pacing Feedback: {pacing_advice}",
+        f"Role Context ({target_role}): Connect your explanation to skills like {', '.join(expected[:4])}.",
+    ]
+    if transcript.strip():
+        feedback_lines.append(f"Notes Provided: {transcript.strip()}")
+    if missing:
+        feedback_lines.append(
+            f"Skill Gap Focus: Mentioning or reviewing {missing[0]} will strengthen answers for {target_role}."
+        )
+
+    _log_agent_action(
+        db,
+        user.id,
+        "voice_mock_interview",
+        question,
+        f"Recorded {duration_seconds:.1f}s mock interview response ({pacing})",
+    )
+
+    return {
+        "source": "CareerPath Voice Interview Coach",
+        "target_role": target_role,
+        "duration_seconds": round(duration_seconds, 1),
+        "audio_received_bytes": len(audio_bytes or b""),
+        "pacing_status": pacing,
+        "feedback": "\n".join(feedback_lines),
+        "key_points_to_cover": tips,
+    }
+
+
+def _pacing_label(duration_seconds: float) -> str:
+    if duration_seconds < 12:
+        return "Too Brief"
+    if duration_seconds <= 85:
+        return "Optimal Pacing"
+    return "Detailed / Long"
+
+
+def _matching_question_tips(question: str, target_role: str) -> list[str]:
+    q_lower = (question or "").lower()
+    for item in _create_mock_interview_questions(target_role):
+        if any(word in q_lower for word in item["question"].lower().split()[:4]):
+            return [
+                item["tip"],
+                "Structure your answer: Definition -> Real Example -> Trade-offs",
+            ]
+    return [
+        "Define the core concept clearly in the first 10 seconds.",
+        "Support your explanation with a concrete project example or time/space trade-off.",
+    ]
