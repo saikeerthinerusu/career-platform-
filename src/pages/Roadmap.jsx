@@ -16,92 +16,105 @@ export default function Roadmap() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    loadCareersList();
-  }, []);
-
-  async function loadCareersList() {
-    try {
-      let list = [];
+    let active = true;
+    async function loadCareersList() {
       try {
-        const res = await api.get("/careers");
-        list = res.data || [];
-      } catch {
-        const res = await api.get("/career-recommendations");
-        const recs = res.data.recommendations || [];
-        list = recs.map((item) => ({
-          id: item.career_id || item.id,
-          title: item.career || item.title,
-        }));
-      }
-
-      setCareers(list);
-
-      const targetParam = searchParams.get("targetRole")?.toLowerCase();
-      const idParam = searchParams.get("careerId");
-
-      let selectedId = "";
-      if (idParam && list.some((c) => String(c.id) === idParam)) {
-        selectedId = idParam;
-      } else if (targetParam) {
-        const found = list.find(
-          (c) =>
-            c.title.toLowerCase().includes(targetParam) ||
-            targetParam.includes(c.title.toLowerCase())
-        );
-        if (found) selectedId = String(found.id);
-      }
-
-      if (!selectedId) {
+        let list = [];
         try {
-          const profRes = await api.get("/profile");
-          const target = (profRes.data?.target_role || "").toLowerCase();
-          if (target) {
-            const found = list.find(
-              (c) =>
-                c.title.toLowerCase().includes(target) ||
-                target.includes(c.title.toLowerCase())
-            );
-            if (found) selectedId = String(found.id);
-          }
+          const res = await api.get("/careers");
+          list = res.data || [];
         } catch {
-          // ignore
+          const res = await api.get("/career-recommendations");
+          const recs = res.data.recommendations || [];
+          list = recs.map((item) => ({
+            id: item.career_id || item.id,
+            title: item.career || item.title,
+          }));
         }
-      }
 
-      if (!selectedId && list.length > 0) {
-        selectedId = String(list[0].id);
-      }
+        if (!active) return;
+        setCareers(list);
 
-      if (selectedId) {
-        setCareerId(selectedId);
-      } else {
-        setError("No careers catalog available.");
+        const targetParam = searchParams.get("targetRole")?.toLowerCase();
+        const idParam = searchParams.get("careerId");
+
+        let selectedId = "";
+        if (idParam && list.some((c) => String(c.id) === idParam)) {
+          selectedId = idParam;
+        } else if (targetParam) {
+          const found = list.find(
+            (c) =>
+              c.title.toLowerCase().includes(targetParam) ||
+              targetParam.includes(c.title.toLowerCase())
+          );
+          if (found) selectedId = String(found.id);
+        }
+
+        if (!selectedId) {
+          try {
+            const profRes = await api.get("/profile");
+            const target = (profRes.data?.target_role || "").toLowerCase();
+            if (target) {
+              const found = list.find(
+                (c) =>
+                  c.title.toLowerCase().includes(target) ||
+                  target.includes(c.title.toLowerCase())
+              );
+              if (found) selectedId = String(found.id);
+            }
+          } catch {
+            // ignore
+          }
+        }
+
+        if (!selectedId && list.length > 0) {
+          selectedId = String(list[0].id);
+        }
+
+        if (!active) return;
+        if (selectedId) {
+          setCareerId(selectedId);
+        } else {
+          setError("No careers catalog available.");
+          setLoading(false);
+        }
+      } catch (err) {
+        if (!active) return;
+        setError(err.response?.data?.detail || "Unable to load careers.");
         setLoading(false);
       }
-    } catch (err) {
-      setError(err.response?.data?.detail || "Unable to load careers.");
-      setLoading(false);
     }
-  }
+
+    loadCareersList();
+    return () => {
+      active = false;
+    };
+  }, [searchParams]);
 
   useEffect(() => {
     if (!careerId) return;
-    loadDynamicRoadmap(careerId);
-  }, [careerId]);
-
-  async function loadDynamicRoadmap(id) {
-    setLoading(true);
-    setError("");
-
-    try {
-      const response = await api.get(`/roadmap/${id}`);
-      setRoadmapData(response.data);
-    } catch (err) {
-      setError(err.response?.data?.detail || "Unable to load dynamic roadmap.");
-    } finally {
-      setLoading(false);
+    let active = true;
+    async function loadDynamicRoadmap(id) {
+      try {
+        const response = await api.get(`/roadmap/${id}`);
+        if (active) {
+          setError("");
+          setRoadmapData(response.data);
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.response?.data?.detail || "Unable to load dynamic roadmap.");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
     }
-  }
+
+    loadDynamicRoadmap(careerId);
+    return () => {
+      active = false;
+    };
+  }, [careerId]);
 
   async function handleRegenerateRoadmap() {
     setRegenerating(true);
@@ -139,7 +152,7 @@ export default function Roadmap() {
     setSavingStepId(step.step_id);
 
     try {
-      await api.put(`/roadmap/progress/${step.step_id}`, {
+      const response = await api.put(`/roadmap/progress/${step.step_id}`, {
         completed: checked,
       });
 
@@ -161,7 +174,14 @@ export default function Roadmap() {
         };
       });
 
-      toast.success(checked ? "Milestone marked as completed!" : "Milestone updated.");
+      const xpAwarded = response.data?.xp_result?.xp_awarded;
+      toast.success(
+        checked
+          ? xpAwarded
+            ? `Milestone completed! +${xpAwarded} XP earned`
+            : "Milestone marked as completed!"
+          : "Milestone updated."
+      );
     } catch (err) {
       toast.error(err.response?.data?.detail || "Unable to save progress.");
     } finally {
@@ -308,6 +328,15 @@ export default function Roadmap() {
       ) : (
         <div className="dynamic-roadmap-steps">
           {visibleSteps.map((step, index) => {
+            const firstIncompleteId = steps.find((s) => !s.completed)?.step_id;
+            const milestoneState = step.completed
+              ? "Completed"
+              : step.step_id === firstIncompleteId
+                ? "Current Mission"
+                : "Upcoming";
+            const prevStepTitle =
+              index > 0 ? visibleSteps[index - 1]?.title : null;
+
             return (
               <section
                 key={step.step_id || index}
@@ -321,6 +350,17 @@ export default function Roadmap() {
                 <div className="roadmap-step-body">
                   <div className="step-top-meta">
                     <span className="step-phase-pill">{step.stage}</span>
+                    <span
+                      className={`cp-badge ${
+                        milestoneState === "Completed"
+                          ? "cp-badge-green"
+                          : milestoneState === "Current Mission"
+                            ? "cp-badge-purple"
+                            : "cp-badge-blue"
+                      }`}
+                    >
+                      {milestoneState}
+                    </span>
                     <span className="step-duration-pill">⏱️ {step.estimated_duration}</span>
                     <span className={`step-difficulty-pill ${step.difficulty?.toLowerCase()}`}>
                       {step.difficulty}
@@ -329,6 +369,12 @@ export default function Roadmap() {
                       <span className="step-mastered-pill">✨ Auto-Mastered from Profile Skills</span>
                     )}
                   </div>
+
+                  {prevStepTitle && (
+                    <div style={{ fontSize: "12px", color: "var(--cp-text-muted)", marginBottom: "4px" }}>
+                      Prerequisite: {prevStepTitle}
+                    </div>
+                  )}
 
                   <h3 className="step-title">{step.title}</h3>
                   <p className="step-desc">{step.description}</p>

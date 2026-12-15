@@ -41,6 +41,21 @@ from agent_service import (
 )
 from roadmap_service import generate_dynamic_roadmap_for_career
 from real_opportunities_data import sync_real_opportunities
+from gamification_service import (
+    XP_REWARDS,
+    award_xp_once,
+    build_personalized_missions,
+    complete_mission,
+    evaluate_and_unlock_achievements,
+    get_gamification_overview,
+    get_leaderboard_data,
+    get_project_arena_data,
+    get_skill_tree_data,
+    set_leaderboard_opt_in,
+    simulate_what_if,
+    toggle_skill_tree_milestone,
+    update_project_arena_progress,
+)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -382,6 +397,7 @@ def add_skill(
     db.add(skill)
     db.commit()
     db.refresh(skill)
+    newly_unlocked = evaluate_and_unlock_achievements(db, current_user.id)
 
     return {
         "message": "Skill added successfully",
@@ -389,6 +405,7 @@ def add_skill(
         "name": skill.name,
         "proficiency": skill.proficiency,
         "verification_status": skill.verification_status,
+        "newly_unlocked_achievements": newly_unlocked,
     }
 
 
@@ -537,11 +554,23 @@ def update_roadmap_progress(
     db.commit()
     db.refresh(progress)
 
+    xp_result = None
+    if data.completed:
+        xp_result = award_xp_once(
+            db=db,
+            user_id=current_user.id,
+            action_key=f"roadmap_step:{step_id}",
+            action_type="roadmap_milestone",
+            xp_amount=XP_REWARDS["roadmap_milestone"],
+            description=f"Completed roadmap milestone: {step.title}",
+        )
+
     return {
         "message": "Progress updated successfully",
         "step_id": step_id,
         "completed": progress.completed,
         "completed_at": progress.completed_at,
+        "xp_result": xp_result,
     }
 
 
@@ -774,6 +803,7 @@ def get_dashboard(
         "top_recommendation": recommendations[0] if recommendations else None,
         "all_recommendations": recommendations,
         "skill_gap": skill_gap,
+        "gamification": get_gamification_overview(db, current_user),
     }
 
 class ProjectRequest(BaseModel):
@@ -1189,3 +1219,165 @@ def agent_feedback_endpoint(
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Feedback error: {str(e)}")
+
+
+# ================= GAMIFICATION & WHAT-IF API =================
+
+
+class MissionCompleteRequest(BaseModel):
+    mission_key: str = Field(min_length=1, max_length=120)
+
+
+class SkillTreeMilestoneRequest(BaseModel):
+    milestone_key: str = Field(min_length=1, max_length=120)
+    completed: bool = True
+
+
+class ProjectArenaProgressRequest(BaseModel):
+    project_slug: str = Field(min_length=1, max_length=120)
+    status: str = Field(min_length=1, max_length=30)
+    notes: str = ""
+    add_to_portfolio: bool = False
+
+
+class LeaderboardOptInRequest(BaseModel):
+    opt_in: bool
+    display_alias: str = Field(default="", max_length=80)
+
+
+class WhatIfSimulateRequest(BaseModel):
+    skills: list[str] = Field(default_factory=list)
+    query: str = Field(default="", max_length=500)
+    target_career: str = Field(default="", max_length=120)
+
+
+@app.get("/api/gamification/overview")
+def gamification_overview_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return get_gamification_overview(db, current_user)
+
+
+@app.get("/api/gamification/missions")
+def gamification_missions_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return build_personalized_missions(db, current_user)
+
+
+@app.post("/api/gamification/missions/complete")
+def gamification_mission_complete_endpoint(
+    data: MissionCompleteRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        return complete_mission(db, current_user, data.mission_key)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.get("/api/gamification/achievements")
+def gamification_achievements_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    overview = get_gamification_overview(db, current_user)
+    return {
+        "level": overview["level"],
+        "title": overview["title"],
+        "total_xp": overview["total_xp"],
+        "unlocked_count": overview["achievements_unlocked_count"],
+        "total_count": overview["achievements_total_count"],
+        "achievements": overview["achievements"],
+        "levels": overview["levels"],
+        "recent_xp": overview["recent_xp"],
+    }
+
+
+@app.get("/api/gamification/skill-tree")
+def gamification_skill_tree_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return get_skill_tree_data(db, current_user)
+
+
+@app.post("/api/gamification/skill-tree/milestone")
+def gamification_skill_tree_milestone_endpoint(
+    data: SkillTreeMilestoneRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        return toggle_skill_tree_milestone(
+            db, current_user, data.milestone_key, data.completed
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@app.get("/api/gamification/projects")
+def gamification_projects_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return get_project_arena_data(db, current_user)
+
+
+@app.post("/api/gamification/projects/progress")
+def gamification_project_progress_endpoint(
+    data: ProjectArenaProgressRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        return update_project_arena_progress(
+            db=db,
+            user=current_user,
+            project_slug=data.project_slug,
+            status=data.status,
+            notes=data.notes,
+            add_to_portfolio=data.add_to_portfolio,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/api/gamification/leaderboard")
+def gamification_leaderboard_endpoint(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return get_leaderboard_data(db, current_user)
+
+
+@app.put("/api/gamification/leaderboard/opt-in")
+def gamification_leaderboard_opt_in_endpoint(
+    data: LeaderboardOptInRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return set_leaderboard_opt_in(
+        db=db,
+        user=current_user,
+        opt_in=data.opt_in,
+        display_alias=data.display_alias,
+    )
+
+
+@app.post("/api/what-if/simulate")
+def what_if_simulate_endpoint(
+    data: WhatIfSimulateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return simulate_what_if(
+        db=db,
+        user=current_user,
+        hypothetical_skills=data.skills,
+        query_text=data.query,
+        target_career=data.target_career,
+    )

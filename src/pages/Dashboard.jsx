@@ -1,99 +1,106 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+  ArrowRight,
+  Bot,
+  Calendar,
+  Compass,
+  Flame,
+  Sparkles,
+  Target,
+  TrendingUp,
+} from "lucide-react";
+import { toast } from "react-toastify";
 import api from "../api";
+import DailyMissionCard from "../components/DailyMissionCard";
+import LevelCard from "../components/LevelCard";
+import ProgressChart from "../components/ProgressChart";
 
 export default function Dashboard() {
   const [data, setData] = useState(null);
   const [agentData, setAgentData] = useState(null);
-  const [agentHistory, setAgentHistory] = useState([]);
+  const [missions, setMissions] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [agentLoading, setAgentLoading] = useState(true);
+  const [completingKey, setCompletingKey] = useState(null);
   const [error, setError] = useState("");
+
+  const loadDashboard = useCallback(async () => {
+    setError("");
+    const [dashRes, recRes, missionRes] = await Promise.allSettled([
+      api.get("/dashboard"),
+      api.get("/career-recommendations"),
+      api.get("/api/gamification/missions"),
+    ]);
+
+    if (dashRes.status === "fulfilled") {
+      setData(dashRes.value.data);
+    } else {
+      const err = dashRes.reason;
+      const status = err?.response?.status;
+      setError(
+        status === 401 || status === 403
+          ? "Your session may have expired. Please log in again."
+          : err?.response?.data?.detail ||
+              "Unable to load dashboard. Please check that the backend is running."
+      );
+    }
+
+    if (recRes.status === "fulfilled") {
+      setAgentData(recRes.value.data);
+    }
+    if (missionRes.status === "fulfilled") {
+      setMissions(missionRes.value.data?.missions || []);
+    }
+
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
-
-    async function fetchDashboard() {
-      try {
-        setLoading(true);
-        setError("");
-
-        const response = await api.get("/dashboard");
-
-        if (!cancelled) {
-          setData(response.data);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          const status = err.response?.status;
-
-          setError(
-            status === 401 || status === 403
-              ? "Your session may have expired. Please log in again."
-              : err.response?.data?.detail ||
-                "Unable to load dashboard. Please check that the backend is running."
-          );
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
+    (async () => {
+      if (!cancelled) {
+        await loadDashboard();
       }
-    }
-
-    async function fetchAgentData() {
-      try {
-        const [recommendationsResult, historyResult] =
-          await Promise.allSettled([
-            api.get("/career-recommendations"),
-            api.get("/agent/action-history"),
-          ]);
-
-        if (cancelled) return;
-
-        if (recommendationsResult.status === "fulfilled") {
-          setAgentData(recommendationsResult.value.data);
-        }
-
-        if (historyResult.status === "fulfilled") {
-          setAgentHistory(historyResult.value.data);
-        }
-      } finally {
-        if (!cancelled) setAgentLoading(false);
-      }
-    }
-
-    fetchDashboard();
-    fetchAgentData();
-
+    })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadDashboard]);
+
+  async function handleCompleteMission(mission) {
+    setCompletingKey(mission.mission_key);
+    try {
+      const res = await api.post("/api/gamification/missions/complete", {
+        mission_key: mission.mission_key,
+      });
+      if (res.data?.awarded) {
+        toast.success(`Quest complete! +${res.data.xp_awarded} XP earned`);
+      }
+      await loadDashboard();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Unable to claim mission XP.");
+    } finally {
+      setCompletingKey(null);
+    }
+  }
 
   if (loading) {
-    return (
-      <div className="page-content">
-        <h1>Dashboard</h1>
-        <p>Loading your career dashboard...</p>
-      </div>
-    );
+    return <div className="cp-card">Loading your career dashboard...</div>;
   }
 
   if (error) {
     return (
-      <div className="page-content">
-        <h1>Dashboard</h1>
+      <div className="cp-card">
+        <h2 style={{ marginTop: 0 }}>Dashboard Unavailable</h2>
         <p role="alert">{error}</p>
-        <button onClick={() => window.location.reload()}>
-          Try Again
-        </button>
-        <p><Link to="/login">Go to Login</Link></p>
+        <div style={{ display: "flex", gap: "10px", marginTop: "12px" }}>
+          <button type="button" className="cp-btn cp-btn-primary" onClick={loadDashboard}>
+            Try Again
+          </button>
+          <Link to="/login" className="cp-btn cp-btn-secondary">
+            Go to Login
+          </Link>
+        </div>
       </div>
     );
   }
@@ -101,13 +108,14 @@ export default function Dashboard() {
   const statistics = data?.statistics || {};
   const student = data?.student || {};
   const profile = student.profile || {};
+  const gamification = data?.gamification || {};
 
   const displayName =
-    profile.name ||
     profile.full_name ||
-    student.name ||
+    profile.name ||
     student.full_name ||
-    data?.student_name ||
+    student.name ||
+    student.username ||
     "Student";
 
   const skillGap = data?.skill_gap || {
@@ -116,248 +124,251 @@ export default function Dashboard() {
     missing_skills: [],
   };
 
-  const recommendations = data?.all_recommendations || [];
-  const topCareer = data?.top_recommendation;
+  const recommendations =
+    agentData?.recommendations?.length > 0
+      ? agentData.recommendations
+      : data?.all_recommendations || [];
+  const topCareer = recommendations[0] || data?.top_recommendation;
+  const readinessScore = Math.round(Number(topCareer?.match_score ?? 0));
 
-  const agentRecommendations = agentData?.recommendations || [];
-  const agentTopCareer = agentRecommendations[0];
-  const graphGap = agentData?.graph_analysis;
-  const roadmap = agentData?.roadmap;
+  const todayFormatted = new Date().toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  });
 
-  const chartData = [
-    { name: "Strong Skills", value: skillGap.strong_skills?.length || 0 },
-    { name: "Partial Skills", value: skillGap.partial_skills?.length || 0 },
-    { name: "Missing Skills", value: skillGap.missing_skills?.length || 0 },
-  ];
-
-  const chartColors = ["#16a34a", "#f59e0b", "#ef4444"];
+  const pendingMissionsCount = missions.filter((m) => !m.completed).length;
 
   return (
-    <div className="page-content">
-      <h1>Dashboard</h1>
-
-      <p>
-        Welcome, {displayName}! Track your career development progress
-        in one place.
-      </p>
-
-      <div className="dashboard-stats">
-        <div className="dashboard-stat-card">
-          <span>My Skills</span>
-          <h2>{statistics.total_skills ?? 0}</h2>
-          <Link to="/skills">Manage skills →</Link>
-        </div>
-
-        <div className="dashboard-stat-card">
-          <span>Career Recommendations</span>
-          <h2>{recommendations.length}</h2>
-          <Link to="/careers">Explore careers →</Link>
-        </div>
-
-        <div className="dashboard-stat-card">
-          <span>Roadmap Progress</span>
-          <h2>{statistics.roadmap_progress_percentage ?? 0}%</h2>
-          <Link to="/roadmap">Continue learning →</Link>
-        </div>
-
-        <div className="dashboard-stat-card">
-          <span>Feedback Submitted</span>
-          <h2>{statistics.total_feedback ?? 0}</h2>
-          <Link to="/feedback">Share feedback →</Link>
-        </div>
-      </div>
-
-      <div className="dashboard-panels">
-        <section className="dashboard-panel">
-          <h2>Skill Gap Analysis</h2>
-          <p>
-            Your skills compared with the requirements of your top
-            recommended career.
-          </p>
-
-          {chartData.every((item) => item.value === 0) ? (
-            <p>Add your skills to see your skill gap.</p>
-          ) : (
-            <div className="dashboard-chart">
-              <ResponsiveContainer width="100%" height={240}>
-                <PieChart>
-                  <Pie
-                    data={chartData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={80}
-                    label
-                  >
-                    {chartData.map((entry, index) => (
-                      <Cell
-                        key={entry.name}
-                        fill={chartColors[index]}
-                      />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
+    <div style={{ display: "flex", flexDirection: "column", gap: "22px" }}>
+      {/* A. Welcome Section */}
+      <section className="cp-card cp-card-accent">
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            gap: "16px",
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ maxWidth: "700px" }}>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "8px" }}>
+              <span className="cp-badge cp-badge-cyan">
+                <Calendar size={12} /> {todayFormatted}
+              </span>
+              <span className="cp-badge cp-badge-purple">
+                <Bot size={12} /> AI Companion: {pendingMissionsCount > 0 ? `${pendingMissionsCount} quests ready today` : "All daily quests clear"}
+              </span>
             </div>
-          )}
 
-          <p>
-            <strong>Strong skills:</strong>{" "}
-            {skillGap.strong_skills?.join(", ") || "None yet"}
-          </p>
-          <p>
-            <strong>Partial skills:</strong>{" "}
-            {skillGap.partial_skills?.join(", ") || "None yet"}
-          </p>
-          <p>
-            <strong>Missing skills:</strong>{" "}
-            {skillGap.missing_skills?.join(", ") || "None"}
-          </p>
-
-          <Link to="/skill-gap">View complete skill gap →</Link>
-        </section>
-
-        <section className="dashboard-panel">
-          <h2>Top Career Recommendation</h2>
-
-          {topCareer ? (
-            <>
-              <h3>{topCareer.career || topCareer.title}</h3>
-              <p>{topCareer.description || "Explore this career."}</p>
-              <p>
-                <strong>Match score:</strong> {topCareer.match_score ?? 0}%
-              </p>
-              <Link to="/careers">View all recommendations →</Link>
-            </>
-          ) : (
-            <p>No career recommendations available yet.</p>
-          )}
-        </section>
-
-        {/* AI Agent Recommendations */}
-        <section className="dashboard-panel">
-          <h2>AI Career Agent</h2>
-          <p>
-            Personalized recommendations generated using your profile,
-            skills and Knowledge Graph.
-          </p>
-
-          {agentLoading ? (
-            <p>AI Agent is analyzing your profile...</p>
-          ) : agentTopCareer ? (
-            <>
-              <h3>
-                {agentTopCareer.career || agentTopCareer.title}
-              </h3>
-
-              <p>
-                <strong>Match score:</strong>{" "}
-                {agentTopCareer.match_score ?? 0}%
-              </p>
-
-              <p>
-                <strong>Personalized score:</strong>{" "}
-                {agentTopCareer.personalized_score ??
-                  agentTopCareer.match_score ?? 0}
-              </p>
-
-              <p>
-                {agentData.agent_explanation}
-              </p>
-
-              {agentData.agent_advice?.suggestions?.length > 0 && (
-                <>
-                  <h4>Agent Suggestions</h4>
-                  <ul>
-                    {agentData.agent_advice.suggestions.map(
-                      (suggestion, index) => (
-                        <li key={index}>{suggestion}</li>
-                      )
-                    )}
-                  </ul>
-                </>
-              )}
-
-              {graphGap && (
-                <p>
-                  <strong>Knowledge Graph:</strong>{" "}
-                  {graphGap.missing_required_skill_count ?? 0} missing
-                  required skills out of{" "}
-                  {graphGap.required_skill_count ?? 0}.
-                </p>
-              )}
-
-              {roadmap?.target_role?.career_name && (
-                <p>
-                  <strong>Graph roadmap:</strong>{" "}
-                  {roadmap.target_role.career_name}
-                </p>
-              )}
-
-              <div style={{ display: "flex", gap: "12px", marginTop: "12px", flexWrap: "wrap" }}>
-                <Link to="/agent" style={{ fontWeight: 600, color: "#4338ca" }}>
-                  Launch AI Career Agent ⚡ →
-                </Link>
-                <Link to="/careers">Explore AI recommendations →</Link>
-              </div>
-            </>
-          ) : (
-            <p>
-              AI recommendations are not available. Add skills and
-              update your profile to get started.
+            <h2 className="cp-title-xl">Welcome back, {displayName}!</h2>
+            <p className="cp-subtitle" style={{ lineHeight: 1.6 }}>
+              {agentData?.agent_explanation ||
+                `Consistent daily progress compounds fast. Focus on ${profile.target_role || topCareer?.career || "your target CS/IT role"} one milestone at a time.`}
             </p>
-          )}
-        </section>
-
-        {/* Agent Decision History */}
-        <section className="dashboard-panel">
-          <h2>AI Agent Decision History</h2>
-
-          {agentLoading ? (
-            <p>Loading agent history...</p>
-          ) : agentHistory.length > 0 ? (
-            <ul>
-              {agentHistory.slice(0, 5).map((action) => (
-                <li key={action.id}>
-                  <strong>{action.action_type}</strong>
-                  <p>{action.explanation}</p>
-                  <small>
-                    Policy: {action.policy_name}
-                  </small>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>
-              No agent decisions recorded yet. Generate a career
-              recommendation to create history.
-            </p>
-          )}
-
-          <div style={{ display: "flex", gap: "12px", marginTop: "12px", flexWrap: "wrap" }}>
-            <Link to="/agent">Chat with AI Agent →</Link>
-            <Link to="/careers">View career recommendations →</Link>
           </div>
-        </section>
 
-        <section className="dashboard-panel">
-          <h2>Quick Actions</h2>
-          <p>Choose what you want to work on next.</p>
-
-          <div className="dashboard-quick-links">
-            <Link to="/agent" style={{ background: "#4f46e5", color: "#fff", fontWeight: 600 }}>
-              ⚡ Launch AI Career Agent
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            <Link to="/missions" className="cp-btn cp-btn-primary">
+              <Target size={16} /> Daily Missions
             </Link>
-            <Link to="/opportunities">Explore Real Opportunities</Link>
-            <Link to="/roadmap">View Dynamic Roadmap</Link>
-            <Link to="/skills">+ Manage Skills</Link>
-            <Link to="/skill-gap">Analyze Skill Gap</Link>
-            <Link to="/profile">Update My Profile</Link>
+            <Link to="/agent" className="cp-btn cp-btn-secondary">
+              <Bot size={16} /> AI Mentor
+            </Link>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
+
+      {/* B. Student Progress Overview */}
+      <LevelCard overview={gamification} />
+
+      <section className="cp-grid-4">
+        <Link to="/skills" className="cp-card" style={{ textDecoration: "none", color: "inherit" }}>
+          <div style={{ fontSize: "12.5px", color: "var(--cp-text-secondary)", fontWeight: 600 }}>
+            Skills Completed
+          </div>
+          <div style={{ fontSize: "28px", fontWeight: 800, margin: "6px 0", color: "var(--cp-cyan)" }}>
+            {statistics.total_skills ?? 0}
+          </div>
+          <span style={{ fontSize: "12.5px", color: "var(--cp-purple)", fontWeight: 600 }}>
+            Open Skill Tree →
+          </span>
+        </Link>
+
+        <Link to="/roadmap" className="cp-card" style={{ textDecoration: "none", color: "inherit" }}>
+          <div style={{ fontSize: "12.5px", color: "var(--cp-text-secondary)", fontWeight: 600 }}>
+            Roadmap Completion
+          </div>
+          <div style={{ fontSize: "28px", fontWeight: 800, margin: "6px 0", color: "var(--cp-purple)" }}>
+            {statistics.roadmap_progress_percentage ?? 0}%
+          </div>
+          <span style={{ fontSize: "12.5px", color: "var(--cp-cyan)", fontWeight: 600 }}>
+            {statistics.completed_roadmap_steps ?? 0}/{statistics.total_roadmap_steps ?? 0} steps done →
+          </span>
+        </Link>
+
+        <Link to="/careers" className="cp-card" style={{ textDecoration: "none", color: "inherit" }}>
+          <div style={{ fontSize: "12.5px", color: "var(--cp-text-secondary)", fontWeight: 600 }}>
+            Career Readiness
+          </div>
+          <div style={{ fontSize: "28px", fontWeight: 800, margin: "6px 0", color: "var(--cp-green)" }}>
+            {readinessScore}%
+          </div>
+          <span style={{ fontSize: "12.5px", color: "var(--cp-text-secondary)", fontWeight: 600 }}>
+            {topCareer?.career || topCareer?.title || "Add skills to match"}
+          </span>
+        </Link>
+
+        <Link to="/achievements" className="cp-card" style={{ textDecoration: "none", color: "inherit" }}>
+          <div style={{ fontSize: "12.5px", color: "var(--cp-text-secondary)", fontWeight: 600 }}>
+            Learning Streak &amp; XP
+          </div>
+          <div style={{ fontSize: "28px", fontWeight: 800, margin: "6px 0", color: "var(--cp-amber)", display: "flex", alignItems: "center", gap: "6px" }}>
+            <Flame size={22} /> {gamification.current_streak ?? 0}d
+          </div>
+          <span style={{ fontSize: "12.5px", color: "var(--cp-cyan)", fontWeight: 600 }}>
+            {gamification.total_xp ?? 0} Total XP →
+          </span>
+        </Link>
+      </section>
+
+      {/* C. Daily Missions */}
+      <section>
+        <div className="cp-section-header">
+          <div>
+            <h2 style={{ margin: 0, fontSize: "20px", fontWeight: 800, display: "flex", alignItems: "center", gap: "8px" }}>
+              <Sparkles size={19} color="var(--cp-purple)" /> Daily Missions
+            </h2>
+            <p className="cp-subtitle">
+              Actionable tasks generated from your skills, target career, and roadmap progress.
+            </p>
+          </div>
+          <Link to="/missions" className="cp-btn cp-btn-secondary">
+            View All Missions <ArrowRight size={15} />
+          </Link>
+        </div>
+
+        <div className="cp-grid-3">
+          {missions.slice(0, 3).map((mission) => (
+            <DailyMissionCard
+              key={`${mission.mission_key}-${mission.period_key}`}
+              mission={mission}
+              completing={completingKey === mission.mission_key}
+              onComplete={handleCompleteMission}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* E. Learning Progress Charts */}
+      <section>
+        <div className="cp-section-header">
+          <div>
+            <h2 style={{ margin: 0, fontSize: "20px", fontWeight: 800, display: "flex", alignItems: "center", gap: "8px" }}>
+              <TrendingUp size={19} color="var(--cp-cyan)" /> Learning Progress &amp; Readiness
+            </h2>
+          </div>
+        </div>
+        <ProgressChart
+          weeklyActivity={gamification.weekly_activity || []}
+          skillGap={skillGap}
+          roadmapPercentage={statistics.roadmap_progress_percentage ?? 0}
+          recommendations={recommendations}
+        />
+      </section>
+
+      {/* D. Career Recommendations */}
+      <section>
+        <div className="cp-section-header">
+          <div>
+            <h2 style={{ margin: 0, fontSize: "20px", fontWeight: 800, display: "flex", alignItems: "center", gap: "8px" }}>
+              <Compass size={19} color="var(--cp-blue)" /> Top Career Recommendations
+            </h2>
+            <p className="cp-subtitle">
+              Powered by weighted skill proficiency matching &amp; LinUCB reinforcement adaptation.
+            </p>
+          </div>
+          <Link to="/careers" className="cp-btn cp-btn-secondary">
+            Explore Career Universe <ArrowRight size={15} />
+          </Link>
+        </div>
+
+        {recommendations.length === 0 ? (
+          <div className="cp-card">
+            <p style={{ margin: 0 }}>
+              No career recommendations available yet. Add your skills in My Skills to unlock role matches.
+            </p>
+          </div>
+        ) : (
+          <div className="cp-grid-3">
+            {recommendations.slice(0, 3).map((career, index) => {
+              const title = career.career || career.title || "Career";
+              const match = Math.round(Number(career.match_score ?? 0));
+              const required = [
+                ...(career.strong_skills || []),
+                ...(career.partial_skills || []),
+              ].slice(0, 4);
+              const missing = (career.missing_skills || []).slice(0, 4);
+
+              return (
+                <article key={career.career_id || career.id || index} className="cp-card" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                    <h3 style={{ margin: 0, fontSize: "17px", fontWeight: 700 }}>{title}</h3>
+                    <span className="cp-badge cp-badge-purple">{match}% Match</span>
+                  </div>
+
+                  <p style={{ margin: 0, fontSize: "13px", color: "var(--cp-text-secondary)", lineHeight: 1.5 }}>
+                    {career.description || "Explore skills and learning milestones for this career."}
+                  </p>
+
+                  <div className="cp-progress-track">
+                    <div className="cp-progress-fill" style={{ width: `${match}%` }} />
+                  </div>
+
+                  <div style={{ fontSize: "12.5px" }}>
+                    <strong style={{ display: "block", marginBottom: "4px" }}>Matched / Partial:</strong>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "5px" }}>
+                      {required.length > 0 ? (
+                        required.map((s) => (
+                          <span key={String(s)} className="cp-badge cp-badge-green">
+                            {typeof s === "string" ? s : s.name || s.skill_name}
+                          </span>
+                        ))
+                      ) : (
+                        <span style={{ color: "var(--cp-text-muted)" }}>None yet</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={{ fontSize: "12.5px" }}>
+                    <strong style={{ display: "block", marginBottom: "4px" }}>Missing Skills:</strong>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "5px" }}>
+                      {missing.length > 0 ? (
+                        missing.map((s) => (
+                          <span key={String(s)} className="cp-badge cp-badge-red">
+                            {typeof s === "string" ? s : s.name || s.skill_name}
+                          </span>
+                        ))
+                      ) : (
+                        <span style={{ color: "var(--cp-green)" }}>All core skills matched!</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <Link
+                    to={`/roadmap?targetRole=${encodeURIComponent(title)}`}
+                    className="cp-btn cp-btn-primary"
+                    style={{ marginTop: "auto" }}
+                  >
+                    Explore Career <ArrowRight size={15} />
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

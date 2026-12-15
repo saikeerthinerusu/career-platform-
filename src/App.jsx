@@ -17,44 +17,39 @@ import WhatIf from "./pages/WhatIf";
 import CareerGraph from "./pages/CareerGraph";
 import Admin from "./pages/Admin";
 import AIAgent from "./pages/AIAgent";
-
-function Placeholder({ title }) {
-  return (
-    <div className="placeholder-page">
-      <h1>{title}</h1>
-      <p>This module will be implemented in the next steps.</p>
-    </div>
-  );
-}
+import Missions from "./pages/Missions";
+import Achievements from "./pages/Achievements";
+import Leaderboard from "./pages/Leaderboard";
 
 export default function App() {
   return (
     <BrowserRouter>
-      
-<Routes>
-  <Route path="/login" element={<Auth mode="login" />} />
-  <Route path="/register" element={<Auth mode="register" />} />
+      <Routes>
+        <Route path="/login" element={<Auth mode="login" />} />
+        <Route path="/register" element={<Auth mode="register" />} />
 
-  <Route element={<ProtectedRoute />}>
-    <Route element={<Layout />}>
-      <Route path="/" element={<Dashboard />} />
-      <Route path="agent" element={<AIAgent />} />
-      <Route path="profile" element={<Profile />} />
-      <Route path="skills" element={<Skills />} />
-      <Route path="skill-gap" element={<SkillGap />} />
-      <Route path="careers" element={<Careers />} />
-      <Route path="roadmap" element={<Roadmap />} />
-      <Route path="projects" element={<Projects />} />
-      <Route path="opportunities" element={<Opportunities />} />
-      <Route path="notifications" element={<Notifications />} />
-      <Route path="what-if" element={<WhatIf />} />
-      <Route path="graph" element={<CareerGraph />} />
-      <Route path="admin" element={<Admin />} />
-      <Route path="feedback" element={<Feedback />} />
-    </Route>
-  </Route>
-</Routes>
-
+        <Route element={<ProtectedRoute />}>
+          <Route element={<Layout />}>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="agent" element={<AIAgent />} />
+            <Route path="profile" element={<Profile />} />
+            <Route path="skills" element={<Skills />} />
+            <Route path="skill-gap" element={<SkillGap />} />
+            <Route path="careers" element={<Careers />} />
+            <Route path="roadmap" element={<Roadmap />} />
+            <Route path="projects" element={<Projects />} />
+            <Route path="opportunities" element={<Opportunities />} />
+            <Route path="missions" element={<Missions />} />
+            <Route path="achievements" element={<Achievements />} />
+            <Route path="leaderboard" element={<Leaderboard />} />
+            <Route path="notifications" element={<Notifications />} />
+            <Route path="what-if" element={<WhatIf />} />
+            <Route path="graph" element={<CareerGraph />} />
+            <Route path="admin" element={<Admin />} />
+            <Route path="feedback" element={<Feedback />} />
+          </Route>
+        </Route>
+      </Routes>
     </BrowserRouter>
   );
 }

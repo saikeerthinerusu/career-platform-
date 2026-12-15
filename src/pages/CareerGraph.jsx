@@ -20,44 +20,44 @@ const METHOD_ORDER = [
 ];
 
 const styles = {
-  page: { padding: "24px", maxWidth: "1200px", margin: "0 auto", color: "#1f2937" },
-  heading: { fontSize: "26px", fontWeight: 700, marginBottom: "8px" },
-  description: { color: "#64748b", marginBottom: "22px", lineHeight: 1.6 },
+  page: { padding: "0", maxWidth: "1300px", margin: "0 auto", color: "var(--cp-text)" },
+  heading: { fontSize: "26px", fontWeight: 800, marginBottom: "8px", color: "var(--cp-text)" },
+  description: { color: "var(--cp-text-secondary)", marginBottom: "22px", lineHeight: 1.6 },
   select: {
     width: "100%", maxWidth: "420px", padding: "12px",
-    border: "1px solid #cbd5e1", borderRadius: "9px",
-    background: "#fff", fontSize: "15px", marginBottom: "22px"
+    border: "1px solid var(--cp-border)", borderRadius: "10px",
+    background: "var(--cp-input-bg)", color: "var(--cp-text)", fontSize: "15px", marginBottom: "22px"
   },
   section: {
-    background: "#fff", border: "1px solid #e2e8f0",
-    borderRadius: "12px", padding: "20px", marginBottom: "20px"
+    background: "var(--cp-surface)", border: "1px solid var(--cp-border)",
+    borderRadius: "16px", padding: "20px", marginBottom: "20px"
   },
-  sectionTitle: { fontSize: "19px", fontWeight: 700, marginBottom: "6px" },
-  sectionDescription: { color: "#64748b", fontSize: "14px", marginBottom: "16px" },
+  sectionTitle: { fontSize: "19px", fontWeight: 700, marginBottom: "6px", color: "var(--cp-text)" },
+  sectionDescription: { color: "var(--cp-text-secondary)", fontSize: "14px", marginBottom: "16px" },
   grid: {
     display: "grid",
     gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
     gap: "12px"
   },
   skill: {
-    border: "1px solid #e2e8f0", borderRadius: "9px",
-    padding: "13px", background: "#f8fafc"
+    border: "1px solid var(--cp-border)", borderRadius: "10px",
+    padding: "13px", background: "var(--cp-surface-2)"
   },
-  skillName: { fontWeight: 600, marginBottom: "8px" },
+  skillName: { fontWeight: 600, marginBottom: "8px", color: "var(--cp-text)" },
   badge: {
     display: "inline-block", fontSize: "12px", fontWeight: 600,
     padding: "4px 8px", borderRadius: "20px", marginRight: "6px"
   },
-  green: { background: "#dcfce7", color: "#166534" },
-  blue: { background: "#dbeafe", color: "#1d4ed8" },
-  gray: { background: "#f1f5f9", color: "#475569" },
+  green: { background: "rgba(34, 197, 94, 0.16)", color: "var(--cp-green)" },
+  blue: { background: "rgba(59, 130, 246, 0.16)", color: "var(--cp-cyan)" },
+  gray: { background: "rgba(148, 163, 184, 0.14)", color: "var(--cp-text-secondary)" },
   notice: {
-    background: "#eff6ff", border: "1px solid #bfdbfe",
-    color: "#1e40af", borderRadius: "9px", padding: "13px",
+    background: "rgba(59, 130, 246, 0.12)", border: "1px solid rgba(59, 130, 246, 0.35)",
+    color: "var(--cp-text)", borderRadius: "10px", padding: "13px",
     fontSize: "14px", lineHeight: 1.6, marginBottom: "18px"
   },
-  error: { color: "#b91c1c", padding: "12px" },
-  muted: { color: "#64748b", fontSize: "14px" },
+  error: { color: "var(--cp-red)", padding: "12px" },
+  muted: { color: "var(--cp-text-secondary)", fontSize: "14px" },
   graphContainer: {
     display: "grid",
     gridTemplateColumns: "minmax(0, 2fr) minmax(260px, 1fr)",
@@ -66,17 +66,18 @@ const styles = {
   },
   visCanvas: {
     height: "440px",
-    border: "1px solid #cbd5e1",
-    borderRadius: "10px",
-    background: "#f8fafc",
+    border: "1px solid var(--cp-border)",
+    borderRadius: "12px",
+    background: "var(--cp-surface-2)",
   },
   detailsPanel: {
-    border: "1px solid #e2e8f0",
-    borderRadius: "10px",
+    border: "1px solid var(--cp-border)",
+    borderRadius: "12px",
     padding: "14px",
-    background: "#f8fafc",
+    background: "var(--cp-surface-2)",
     overflowY: "auto",
     maxHeight: "440px",
+    color: "var(--cp-text)",
   },
   table: {
     width: "100%",
@@ -87,19 +88,21 @@ const styles = {
   th: {
     textAlign: "left",
     padding: "8px 10px",
-    borderBottom: "2px solid #e2e8f0",
-    background: "#f8fafc",
-    color: "#334155",
+    borderBottom: "2px solid var(--cp-border)",
+    background: "var(--cp-surface-2)",
+    color: "var(--cp-text)",
   },
   td: {
     padding: "8px 10px",
-    borderBottom: "1px solid #e2e8f0",
+    borderBottom: "1px solid var(--cp-border)",
+    color: "var(--cp-text-secondary)",
   },
   toggleBtn: {
     padding: "7px 12px",
     borderRadius: "8px",
-    border: "1px solid #cbd5e1",
-    background: "#fff",
+    border: "1px solid var(--cp-border)",
+    background: "var(--cp-surface-2)",
+    color: "var(--cp-text)",
     cursor: "pointer",
     fontSize: "13px",
     fontWeight: 600,
@@ -107,8 +110,8 @@ const styles = {
   toggleBtnActive: {
     padding: "7px 12px",
     borderRadius: "8px",
-    border: "1px solid #4f46e5",
-    background: "#4f46e5",
+    border: "1px solid var(--cp-purple)",
+    background: "var(--cp-purple)",
     color: "#fff",
     cursor: "pointer",
     fontSize: "13px",

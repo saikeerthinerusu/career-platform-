@@ -28,6 +28,12 @@ def run_migration(db_path="backend/career_platform.db"):
 
     conn.commit()
     conn.close()
+
+    # Ensure any newly added SQLAlchemy tables (gamification, missions, etc.) exist
+    from database import Base, engine
+    import models  # noqa: F401
+    Base.metadata.create_all(bind=engine)
+
     print("Database migration successfully finished!")
 
 if __name__ == "__main__":
